@@ -429,13 +429,17 @@
         "uuid": "4056183e-e49a-49da-b487-53d090193030"
       }
     ],
-    "used_designators": "M1,U1-7,BT1-4,#PWR1-30,J1,#FLG1-2,C1-6,SW1-3",
+    "used_designators": "M1,U1-9,BT1-4,#PWR1-38,J1,R1-2,#FLG1-2,C1-6,SW1-3,#SYM1-2,Q1-6",
     "variants": []
   },
   "sheets": [
     [
       "4056183e-e49a-49da-b487-53d090193030",
       "airbrakes_teensy"
+    ],
+    [
+      "4f02dc1d-5972-41d9-a260-39271e71a6fd",
+      "Motor Driver"
     ]
   ],
   "text_variables": {},
