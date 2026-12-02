@@ -1,4 +1,4 @@
-#include "gps.h"
+#include "samm10q.h"
 #include "ubx_parser.h"
 #include <Arduino.h>
 
