@@ -2411,10 +2411,10 @@
 						)
 					)
 				)
-				(pin output line
+				(pin unspecified line
 					(at 17.78 6.35 180)
 					(length 2.54)
-					(name "SCL1"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2429,10 +2429,10 @@
 						)
 					)
 				)
-				(pin bidirectional line
+				(pin unspecified line
 					(at 17.78 8.89 180)
 					(length 2.54)
-					(name "SDA1"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2555,10 +2555,10 @@
 						)
 					)
 				)
-				(pin output line
+				(pin unspecified line
 					(at -17.78 -10.16 0)
 					(length 2.54)
-					(name "SCL2"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2573,10 +2573,10 @@
 						)
 					)
 				)
-				(pin bidirectional line
+				(pin unspecified line
 					(at -17.78 -12.7 0)
 					(length 2.54)
-					(name "SDA2"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2789,10 +2789,10 @@
 						)
 					)
 				)
-				(pin output line
+				(pin unspecified line
 					(at 17.78 -20.32 180)
 					(length 2.54)
-					(name "CS"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
