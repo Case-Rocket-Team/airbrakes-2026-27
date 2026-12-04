@@ -9,7 +9,7 @@
 
 namespace py = pybind11;
 
-#include "ControlBind.h"
+#include "PythonBindingControlAlgo.h"
 
 
 control::MpcParameters mcpParametersLoad(f32 extension_step, f32 prediction_dt, f32 target_apogee_ft) {
@@ -52,7 +52,7 @@ control::BrakeCommand BrakeCommandLoad(f32 extension) {
 }
 
 
-PYBIND11_MODULE(ControlBind, m) {
+PYBIND11_MODULE(PythonBindingControlAlgo, m) {
     py::class_<control::MpcParameters>(m, "MpcParameters")
         .def(py::init(&mcpParametersLoad))
         .def_readwrite("extension_step", &control::MpcParameters::extension_step)
@@ -78,8 +78,4 @@ PYBIND11_MODULE(ControlBind, m) {
         .def_readwrite<>("vertical_velocity_fps", &control::physics::VerticalState::vertical_velocity_fps);
 
     m.def("slew_mpc", &control::slew_mpc);
-}
-
-void ControlBind::test() {
-    printf("test\n");
 }
