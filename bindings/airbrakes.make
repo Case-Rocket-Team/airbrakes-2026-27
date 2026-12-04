@@ -21,34 +21,34 @@ LIB_AIRBREAKS_CONTROL_FILES =  control/controller/slew_mpc.cpp control/controlle
 
 #library paths
 LIB_PATHS_EKF = -L. -lEKF -Wl,-rpath,'.'
-LIB_PATHS_CONTROL = -L. -lEKF -lairbrakesControl -Wl,-rpath,'.'
+LIB_PATHS_CONTROL = -L. -lEKF -lControlAlgo -Wl,-rpath,'.'
 
 me = ./PythonBindingEKF$(shell python3-config --extension-suffix)
 
 
 libControl: libekf
-	cd .. && $(CXX) $(CXXFLAGS) $(LFLAGS) $(INCLUDE_LIB)  $(LIB_PATHS_EKF) $(LIB_AIRBREAKS_CONTROL_FILES) -o libairbrakesControl.so
+	cd .. && $(CXX) $(CXXFLAGS) $(LFLAGS) $(INCLUDE_LIB)  $(LIB_PATHS_EKF) $(LIB_AIRBREAKS_CONTROL_FILES) -o libControlAlgo.so
 libekf:
 	cd .. && $(C) $(CFLAGS) $(LFLAGS) $(INCLUDE_LIB) $(LIB_EKF_FILES) -o libEKF.so
 
 mvekf: libekf
 	mv ../libEKF.so libEKF.so
 mvcontrol: libControl
-	mv ../libairbrakesControl.so libairbrakesControl.so
+	mv ../libControlAlgo.so libControlAlgo.so
 
 buildControl: mvcontrol
-	 $(CXX) $(CXXFLAGS) $(LFLAGS) $(INCLUDE_EXE) $(LIB_PATHS_CONTROL) ControlBind.cpp -o ControlBind$(shell python3-config --extension-suffix)
+	 $(CXX) $(CXXFLAGS) $(LFLAGS) $(INCLUDE_EXE) $(LIB_PATHS_CONTROL) PythonBindingControlAlgo.cpp -o PythonBindingControlAlgo$(shell python3-config --extension-suffix)
 buildekf: $(me)
 
 $(me):
 	make -f airbrakes.make mvekf
-	$(CXX) $(CXXFLAGS) $(LFLAGS) $(INCLUDE_EXE) $(LIB_PATHS_EKF) PyBind.cpp -o PythonBindingEKF$(shell python3-config --extension-suffix)
+	$(CXX) $(CXXFLAGS) $(LFLAGS) $(INCLUDE_EXE) $(LIB_PATHS_EKF) PythonBindEKF.cpp -o PythonBindingEKF$(shell python3-config --extension-suffix)
 
 
 clean:
 	rm -f libEKF.so \
-    rm -f libairbrakesControl.so \
-    rm -f ControlBind$(shell python3-config --extension-suffix) \
+    rm -f libControlAlgo.so \
+    rm -f PythonBindingControlAlgo$(shell python3-config --extension-suffix) \
     rm -f PythonBindingEKF$(shell python3-config --extension-suffix)
 
 

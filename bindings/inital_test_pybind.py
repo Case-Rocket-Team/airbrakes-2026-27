@@ -1,11 +1,11 @@
 import numpy as np
-import PyBind
+import PythonBindingEKF
 
 
 if __name__ == '__main__':
     #two ways to make settings
     #one is using the function; like below
-    settings = PyBind.ekf_settings(
+    settings = PythonBindingEKF.ekf_settings(
         0.011196358441216, 0.0001, 1.09662e-06, 1e-05, 100.0,
         # [0.0, 1.0, 0.0],
         [1.024e-05, 0.0, 0.0, 0.0, 1.024e-05, 0.0, 0.0, 0.0, 1.681e-05],
@@ -14,7 +14,7 @@ if __name__ == '__main__':
     )
 
     #this is another way to use the settings
-    settings2= PyBind.ekf_settings()
+    settings2= PythonBindingEKF.ekf_settings()
     settings2.accel_var_f2ps4 = 0.011196358441216
     settings2.accel_bias_var_f2ps4 =  0.0001
     settings2.gyro_var_rad2ps2 =  1.09662e-06
@@ -25,7 +25,7 @@ if __name__ == '__main__':
     settings2.gnss_covar_ft2 = [18.0, 0.0, 0.0, 0.0, 18.0, 0.0, 0.0, 0.0, 200.0]
 
     #init
-    ekf = PyBind.ExtendedKalmanFilter(settings, PyBind.vec3f(0.0, 0.0, -1.0), PyBind.vec3f(0.0, 1.0, 0.0), 0)
+    ekf = PythonBindingEKF.ExtendedKalmanFilter(settings, PythonBindingEKF.vec3f(0.0, 0.0, -1.0), PythonBindingEKF.vec3f(0.0, 1.0, 0.0), 0)
     #just to check that init works
     print(ekf.get_nominal_state().attitude.w)
     assert ekf.get_nominal_state().attitude.w == 1.0

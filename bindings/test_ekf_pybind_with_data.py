@@ -11,11 +11,8 @@ that is easier to work with in C.
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np
-import math
 import sys
 import utils.ork_process as ork_process
-
-from pyquaternion import Quaternion
 
 import PythonBindingEKF
 
