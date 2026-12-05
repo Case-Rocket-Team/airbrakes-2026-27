@@ -2,3 +2,5 @@ bin
 compile_flags.txt
 **.bin
 kf_results.csv
+schematics/airbrakes_teensy/airbrakes_teensy-backups
+schematics/airbrakes_1/airbrakes_1-backups
