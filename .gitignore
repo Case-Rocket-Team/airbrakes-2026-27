@@ -5,3 +5,5 @@ kf_results.csv
 ekf_results.csv
 /.vscode
 sensors/bmp3/build/
+schematics/airbrakes_teensy/airbrakes_teensy-backups
+schematics/airbrakes_1/airbrakes_1-backups
