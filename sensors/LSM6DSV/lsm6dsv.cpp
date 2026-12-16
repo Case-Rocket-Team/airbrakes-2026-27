@@ -45,12 +45,12 @@ static uint8_t irq_pin = LSM6DSV_NO_INT;
 static volatile bool drdy = false;
 static volatile uint32_t drdy_time_us = 0;
 
-static void imu_isr(void) {
+static void lsm6dsv_isr(void) {
     drdy_time_us = micros();
     drdy = true;
 }
 
-static void imu_read_regs(uint8_t reg, uint8_t *buf, size_t len) {
+static void read_regs(uint8_t reg, uint8_t *buf, size_t len) {
     SPI.beginTransaction(spi_settings);
     digitalWrite(cs_pin, LOW);
 
@@ -64,13 +64,13 @@ static void imu_read_regs(uint8_t reg, uint8_t *buf, size_t len) {
     SPI.endTransaction();
 }
 
-static uint8_t imu_read_reg(uint8_t reg) {
+static uint8_t read_reg(uint8_t reg) {
     uint8_t value = 0;
-    imu_read_regs(reg, &value, 1);
+    read_regs(reg, &value, 1);
     return value;
 }
 
-static void imu_write_reg(uint8_t reg, uint8_t val) {
+static void write_reg(uint8_t reg, uint8_t val) {
     SPI.beginTransaction(spi_settings);
     digitalWrite(cs_pin, LOW);
 
@@ -81,9 +81,9 @@ static void imu_write_reg(uint8_t reg, uint8_t val) {
     SPI.endTransaction();
 }
 
-static bool imu_write_reg_checked(uint8_t reg, uint8_t val) {
-    imu_write_reg(reg, val);
-    return imu_read_reg(reg) == val;
+static bool write_reg_checked(uint8_t reg, uint8_t val) {
+    write_reg(reg, val);
+    return read_reg(reg) == val;
 }
 
 bool lsm6dsv_init(uint8_t pin, uint8_t int_pin) {
@@ -94,7 +94,7 @@ bool lsm6dsv_init(uint8_t pin, uint8_t int_pin) {
 
     bool found = false;
     for (int i = 0; i < WHOAMI_ATTEMPTS; i++) {
-        if (imu_read_reg(LSM6DSV_REG_WHO_AM_I) == LSM6DSV_WHO_AM_I_VAL) {
+        if (read_reg(LSM6DSV_REG_WHO_AM_I) == LSM6DSV_WHO_AM_I_VAL) {
             found = true;
             break;
         }
@@ -104,24 +104,24 @@ bool lsm6dsv_init(uint8_t pin, uint8_t int_pin) {
     if (!found) return false;
 
     // software reset
-    imu_write_reg(LSM6DSV_REG_CTRL3, LSM6DSV_SW_RESET);
+    write_reg(LSM6DSV_REG_CTRL3, LSM6DSV_SW_RESET);
     delay(10);
 
     irq_pin = int_pin;
     if (irq_pin != LSM6DSV_NO_INT) {
         drdy = false;
         pinMode(irq_pin, INPUT);
-        attachInterrupt(digitalPinToInterrupt(irq_pin), imu_isr, RISING);
+        attachInterrupt(digitalPinToInterrupt(irq_pin), lsm6dsv_isr, RISING);
 
         // Unable to setup interrupts
-        if (!imu_write_reg_checked(LSM6DSV_REG_CTRL4, LSM6DSV_DRDY_PULSED)) return false;
-        if (!imu_write_reg_checked(LSM6DSV_REG_INT1_CTRL, LSM6DSV_INT1_DRDY_XL)) return false;
+        if (!write_reg_checked(LSM6DSV_REG_CTRL4, LSM6DSV_DRDY_PULSED)) return false;
+        if (!write_reg_checked(LSM6DSV_REG_INT1_CTRL, LSM6DSV_INT1_DRDY_XL)) return false;
     }
 
-    return imu_write_reg_checked(LSM6DSV_REG_CTRL6, LSM6DSV_GYRO_2000DPS)
-        && imu_write_reg_checked(LSM6DSV_REG_CTRL8, LSM6DSV_ACCEL_32G)
-        && imu_write_reg_checked(LSM6DSV_REG_CTRL1, LSM6DSV_ACCEL_ODR_120HZ)
-        && imu_write_reg_checked(LSM6DSV_REG_CTRL2, LSM6DSV_GYRO_ODR_120HZ);
+    return write_reg_checked(LSM6DSV_REG_CTRL6, LSM6DSV_GYRO_2000DPS)
+        && write_reg_checked(LSM6DSV_REG_CTRL8, LSM6DSV_ACCEL_32G)
+        && write_reg_checked(LSM6DSV_REG_CTRL1, LSM6DSV_ACCEL_ODR_120HZ)
+        && write_reg_checked(LSM6DSV_REG_CTRL2, LSM6DSV_GYRO_ODR_120HZ);
 }
 
 /*
@@ -139,7 +139,7 @@ lsm6dsv_data lsm6dsv_read(void) {
         data.time_us = drdy_time_us;
     }
 
-    imu_read_regs(LSM6DSV_REG_OUTX_L_G, buf, sizeof(buf));
+    read_regs(LSM6DSV_REG_OUTX_L_G, buf, sizeof(buf));
 
     for (int i = 0; i < 3; i++) {
         int16_t gyro = (int16_t)(buf[2*i + 1] << 8 | buf[2*i]);
@@ -154,12 +154,12 @@ lsm6dsv_data lsm6dsv_read(void) {
     return data;
 }
 
-static uint8_t imu_get_status(void) {
-    return imu_read_reg(LSM6DSV_REG_STATUS);
+static uint8_t get_status(void) {
+    return read_reg(LSM6DSV_REG_STATUS);
 }
 
 bool lsm6dsv_data_ready(void) {
     if (irq_pin == LSM6DSV_NO_INT) {
-        return (imu_get_status() & LSM6DSV_STATUS_DRDY) == LSM6DSV_STATUS_DRDY;
+        return (get_status() & LSM6DSV_STATUS_DRDY) == LSM6DSV_STATUS_DRDY;
     } else return drdy;
 }
