@@ -31,8 +31,6 @@ void setup() {
         bmp388_data data = bmp388_read();
         Serial.printf("%.9g\n", bmp388_altitude_m(data.press_pa, meanPressure, meanTemp));
     }
-
-    
 }
 
 void loop() {}

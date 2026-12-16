@@ -37,30 +37,12 @@ extern "C" int main(void)
 	// To use Teensy 4.0 without Arduino, simply put your code here.
 	// For example:
 
-	// BMP388 on SPI0: SCK=13, MOSI=11, MISO=12 (fixed by the SPI object)
-	const uint8_t BMP_CS_PIN  = 10;
-	const uint8_t BMP_INT_PIN = 9;
-
-	Serial.begin(115200);
-	while (!Serial && millis() < 3000) {}
-
-	if (!bmp388_init(BMP_CS_PIN, BMP_INT_PIN, BMP388_50HZ_ODR)) {
-		while (1) {
-			Serial.println("BMP388 init failed (check wiring / chip ID)");
-			delay(1000);
-		}
-	}
-	Serial.println("BMP388 ok");
-
+	pinMode(13, OUTPUT);
 	while (1) {
-		if (bmp388_data_ready()) {
-			float t, p;
-			bmp388_read(&t, &p);
-			Serial.print(t, 2);
-			Serial.print(" C  ");
-			Serial.print(p, 1);
-			Serial.println(" Pa");
-		}
+		digitalWriteFast(13, HIGH);
+		delay(500);
+		digitalWriteFast(13, LOW);
+		delay(500);
 	}
 
 

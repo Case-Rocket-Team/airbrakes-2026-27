@@ -29,8 +29,8 @@
 #define BMP388_ERR_CONF       (1 << 2)
 
 // PWR_CTRL bits
-#define BMP388_PWR_PRESS_EN   (1 << 0)
-#define BMP388_PWR_TEMP_EN    (1 << 1)
+#define BMP388_PWR_PRESS_EN    (1 << 0)
+#define BMP388_PWR_TEMP_EN     (1 << 1)
 #define BMP388_PWR_MODE_SLEEP  (0x0 << 4)
 #define BMP388_PWR_MODE_NORMAL (0x3 << 4)
 
@@ -42,8 +42,8 @@
 // CONFIG: IIR filter coefficient select, bits 3:1
 #define BMP388_IIR_COEFF_1    (0x1 << 1)
 
-static uint8_t           cs = 0;
-static uint8_t           irq_pin = BMP388_NO_INT;
+static uint8_t cs_pin = 0;
+static uint8_t irq_pin = BMP388_NO_INT;
 static const SPISettings spi_settings(8000000, MSBFIRST, SPI_MODE0);
 
 // Calibration Values
@@ -51,198 +51,55 @@ static double t1 = 0.0, t2 = 0.0, t3 = 0.0;
 static double p1 = 0.0, p2 = 0.0, p3 = 0.0, p4 = 0.0, p5 = 0.0, p6 = 0.0,
               p7 = 0.0, p8 = 0.0, p9 = 0.0, p10 = 0.0, p11 = 0.0;
 
-static void load_calibration(void);
-
-static void read_reg(uint8_t reg, uint8_t *buf, int len);
-
 static volatile uint8_t isr_sample[6] = {0};
 static volatile uint32_t isr_sample_time_us = 0;
-static volatile bool  drdy = false;
+static volatile bool drdy = false;
 
-static void bmp388_isr(void) {
-    isr_sample_time_us = micros();
-
-    uint8_t status = 0;
-    read_reg(BMP388_REG_INT_STATUS, &status, 1); // releases the latched INT pin
-
-    read_reg(BMP388_REG_DATA, isr_sample, sizeof(isr_sample));
-    drdy = true;
-}
-
-static void read_reg(uint8_t reg, uint8_t *buf, int len) {
+static void read_regs(uint8_t reg, uint8_t *buf, size_t len) {
     SPI.beginTransaction(spi_settings);
-    digitalWrite(cs, LOW);
+    digitalWrite(cs_pin, LOW);
 
     SPI.transfer(reg | BMP388_SPI_READ);
-    SPI.transfer(0x00);       // first byte is a junk byte
+    SPI.transfer(0x00); // first byte is a junk byte
 
-    for (int i = 0; i < len; i++) {
+    for (size_t i = 0; i < len; i++) {
         buf[i] = SPI.transfer(0x00);
     }
 
-    digitalWrite(cs, HIGH);
+    digitalWrite(cs_pin, HIGH);
     SPI.endTransaction();
+}
+
+static uint8_t read_reg(uint8_t reg) {
+    uint8_t value = 0;
+    read_regs(reg, &value, 1);
+    return value;
 }
 
 static void write_reg(uint8_t reg, uint8_t val) {
     SPI.beginTransaction(spi_settings);
-    digitalWrite(cs, LOW);
+    digitalWrite(cs_pin, LOW);
 
     SPI.transfer(reg & ~BMP388_SPI_READ); // top bit clear == write
     SPI.transfer(val);
 
-    digitalWrite(cs, HIGH);
+    digitalWrite(cs_pin, HIGH);
     SPI.endTransaction();
 }
 
-// If int_pin != BMP388_NO_INT, the sensor's data-ready interrupt is enabled.
-bool bmp388_init(uint8_t cs_pin, uint8_t int_pin, uint8_t odr_sel) {
-    cs = cs_pin;
-    pinMode(cs, OUTPUT);
-    digitalWrite(cs, HIGH);
-    SPI.begin();
+static void bmp388_isr(void) {
+    isr_sample_time_us = micros();
 
-    // Dummy read
-    uint8_t id = 0;
-    read_reg(BMP388_REG_CHIP_ID, &id, 1);
+    read_reg(BMP388_REG_INT_STATUS); // releases the latched INT pin
 
-    write_reg(BMP388_REG_CMD, BMP388_CMD_SOFTRESET);
-    delay(10);
-
-    read_reg(BMP388_REG_CHIP_ID, &id, 1);
-    if (id != BMP388_CHIP_ID) {
-        return false;
-    }
-
-    load_calibration();
-
-    if (int_pin != BMP388_NO_INT) {
-        // INT_CTRL: push-pull, active high, LATCHED, data-ready enabled.
-        write_reg(BMP388_REG_INT_CTRL,
-                  BMP388_INT_LEVEL_HIGH | BMP388_INT_LATCH | BMP388_INT_DRDY_EN);
-
-        uint8_t status = 0;
-        read_reg(BMP388_REG_INT_STATUS, &status, 1); // clear any stale flag
-
-        irq_pin = int_pin;
-        drdy    = false;
-        pinMode(int_pin, INPUT_PULLDOWN);
-
-        SPI.usingInterrupt(digitalPinToInterrupt(int_pin));
-        attachInterrupt(digitalPinToInterrupt(int_pin), bmp388_isr, RISING);
-    }
-
-    write_reg(BMP388_REG_CONFIG, BMP388_IIR_COEFF_1);
-
-    // Sets ODR + matching OSR and enters normal mode.
-    bmp388_set_odr(odr_sel);
-    return true;
-}
-
-// Highest oversampling (OSR register 0x1C value) whose conversion time fits
-// in 1/ODR for each odr_sel. See table in bmp388.h.
-static uint8_t osr_for_odr(uint8_t odr_sel) {
-    static const uint8_t osr[] = {
-        0x00, // 200 Hz:  P x1,  T x1
-        0x09, // 100 Hz:  P x2,  T x2
-        0x03, // 50 Hz:   P x8,  T x1
-        0x0C, // 25 Hz:   P x16, T x2
-        0x15, // 12.5 Hz: P x32, T x4
-    };
-    const uint8_t n = sizeof(osr) / sizeof(osr[0]);
-    // Slower rates than 12.5 Hz get the same (already maximum) pressure OSR.
-    return osr[odr_sel < n ? odr_sel : n - 1];
-}
-
-// True when a new sample is waiting for bmp388_read().
-bool bmp388_data_ready(void) {
-    if (irq_pin == BMP388_NO_INT) {
-        return bmp388_get_status() & BMP388_STATUS_DRDY_PRESS;
-    }
-    return drdy;
-}
-
-// Temperature compensation (9.2returns).
-static double bmp388_compensate_temperature(double ut) {
-    double x = ut - t1;
-    return x * t2 + x * x * t3;
-}
-
-// Pressure compensation (9.3).
-static double bmp388_compensate_pressure(double up, double t) {
-    return (p5 + p6 * t + p7 * t * t + p8 * t * t * t)
-         + up * (p1 + p2 * t + p3 * t * t + p4 * t * t * t)
-         + up * up * (p9 + p10 * t)
-         + up * up * up * p11;
-}
-
-bmp388_data bmp388_read(void) {
-    uint8_t  d[6] = {0};
-    uint32_t time_us = 0;
-
-    if (irq_pin != BMP388_NO_INT) {
-        // Copy the ISR's latest sample
-        noInterrupts();
-        memcpy(d, isr_sample, sizeof(d));
-        time_us = isr_sample_time_us;
-        drdy = false;
-        interrupts();
-    } else {
-        time_us = micros();
-        read_reg(BMP388_REG_DATA, d, 6);
-    }
-
-    double up = d[0] | d[1] << 8 | (uint32_t)d[2] << 16;
-    double ut = d[3] | d[4] << 8 | (uint32_t)d[5] << 16;
-
-    double t = bmp388_compensate_temperature(ut);
-    double p = bmp388_compensate_pressure(up, t);
-
-    bmp388_data data {(float)t, (float)p, time_us};
-    return data;
-}
-
-// Write ODR + its matching OSR from sleep, then enter normal mode.
-// Returns true if the sensor accepted the combination.
-static bool apply_odr(uint8_t odr_sel) {
-    write_reg(BMP388_REG_PWR_CTRL,
-              BMP388_PWR_PRESS_EN | BMP388_PWR_TEMP_EN | BMP388_PWR_MODE_SLEEP);
-    write_reg(BMP388_REG_OSR, osr_for_odr(odr_sel));
-    write_reg(BMP388_REG_ODR, odr_sel);
-    write_reg(BMP388_REG_PWR_CTRL,
-              BMP388_PWR_PRESS_EN | BMP388_PWR_TEMP_EN | BMP388_PWR_MODE_NORMAL);
-
-    // ERR_REG (0x02): bit 2 = conf_err, set if ODR/OSR settings are invalid
-    // (e.g. Tconv doesn't fit in 1/ODR).
-    uint8_t err = 0;
-    read_reg(BMP388_REG_ERR, &err, 1);
-    return !(err & BMP388_ERR_CONF);
-}
-
-// Set output data rate (4.3.19) and the matching oversampling.
-// odr_sel: 0 = 200 Hz, 1 = 100 Hz, 2 = 50 Hz, 3 = 25 Hz, ...
-void bmp388_set_odr(uint8_t odr_sel) {
-    if (odr_sel > BMP388_ODR_SLOWEST) {
-        odr_sel = BMP388_ODR_SLOWEST;
-    }
-
-    if (!apply_odr(odr_sel)) {
-        // Fall back to the slowest rate, where every OSR fits in 1/ODR.
-        apply_odr(BMP388_ODR_SLOWEST);
-    }
-}
-
-// Read the STATUS register (0x03).
-uint8_t bmp388_get_status(void) {
-    uint8_t status = 0;
-    read_reg(BMP388_REG_STATUS, &status, 1);
-    return status;
+    read_regs(BMP388_REG_DATA, isr_sample, sizeof(isr_sample));
+    drdy = true;
 }
 
 // Load trim coefficients and apply datasheet scaling.
 static void load_calibration(void) {
     uint8_t c[21] = {0};
-    read_reg(BMP388_REG_CALIB, c, 21);
+    read_regs(BMP388_REG_CALIB, c, sizeof(c));
 
     uint16_t T1  = (uint16_t)(c[0] | c[1] << 8);
     uint16_t T2  = (uint16_t)(c[2] | c[3] << 8);
@@ -273,6 +130,138 @@ static void load_calibration(void) {
     p9  = (double) P9 / 281474976710656.0;
     p10 = (double) P10 / 281474976710656.0;
     p11 = (double) P11 / 36893488147419103232.0;
+}
+
+// If int_pin != BMP388_NO_INT, the sensor's data-ready interrupt is enabled.
+bool bmp388_init(uint8_t pin, uint8_t int_pin, uint8_t odr_sel) {
+    cs_pin = pin;
+    pinMode(cs_pin, OUTPUT);
+    digitalWrite(cs_pin, HIGH);
+    SPI.begin();
+
+    read_reg(BMP388_REG_CHIP_ID); // dummy read
+
+    write_reg(BMP388_REG_CMD, BMP388_CMD_SOFTRESET);
+    delay(10);
+
+    if (read_reg(BMP388_REG_CHIP_ID) != BMP388_CHIP_ID) {
+        return false;
+    }
+
+    load_calibration();
+
+    if (int_pin != BMP388_NO_INT) {
+        // INT_CTRL: push-pull, active high, LATCHED, data-ready enabled.
+        write_reg(BMP388_REG_INT_CTRL,
+                  BMP388_INT_LEVEL_HIGH | BMP388_INT_LATCH | BMP388_INT_DRDY_EN);
+
+        read_reg(BMP388_REG_INT_STATUS); // clear any stale flag
+
+        irq_pin = int_pin;
+        drdy = false;
+        pinMode(int_pin, INPUT_PULLDOWN);
+
+        SPI.usingInterrupt(digitalPinToInterrupt(int_pin));
+        attachInterrupt(digitalPinToInterrupt(int_pin), bmp388_isr, RISING);
+    }
+
+    write_reg(BMP388_REG_CONFIG, BMP388_IIR_COEFF_1);
+
+    // Sets ODR + matching OSR and enters normal mode.
+    return bmp388_set_odr(odr_sel);
+}
+
+// Highest oversampling (OSR register 0x1C value) whose conversion time fits
+// in 1/ODR for each odr_sel. See table in bmp388.h.
+static uint8_t osr_for_odr(uint8_t odr_sel) {
+    static const uint8_t osr[] = {
+        0x00, // 200 Hz:  P x1,  T x1
+        0x09, // 100 Hz:  P x2,  T x2
+        0x03, // 50 Hz:   P x8,  T x1
+        0x0C, // 25 Hz:   P x16, T x2
+        0x15, // 12.5 Hz: P x32, T x4
+    };
+    const uint8_t n = sizeof(osr) / sizeof(osr[0]);
+    // Slower rates than 12.5 Hz get the same (already maximum) pressure OSR.
+    return osr[odr_sel < n ? odr_sel : n - 1];
+}
+
+// True when a new sample is waiting for bmp388_read().
+bool bmp388_data_ready(void) {
+    if (irq_pin == BMP388_NO_INT) {
+        return bmp388_get_status() & BMP388_STATUS_DRDY_PRESS;
+    }
+    return drdy;
+}
+
+// Temperature compensation (9.2).
+static double bmp388_compensate_temperature(double ut) {
+    double x = ut - t1;
+    return x * t2 + x * x * t3;
+}
+
+// Pressure compensation (9.3).
+static double bmp388_compensate_pressure(double up, double t) {
+    return (p5 + p6 * t + p7 * t * t + p8 * t * t * t)
+         + up * (p1 + p2 * t + p3 * t * t + p4 * t * t * t)
+         + up * up * (p9 + p10 * t)
+         + up * up * up * p11;
+}
+
+bmp388_data bmp388_read(void) {
+    uint8_t  d[6] = {0};
+    uint32_t time_us = 0;
+
+    if (irq_pin != BMP388_NO_INT) {
+        // Copy the ISR's latest sample
+        noInterrupts();
+        memcpy(d, isr_sample, sizeof(d));
+        time_us = isr_sample_time_us;
+        drdy = false;
+        interrupts();
+    } else {
+        time_us = micros();
+        read_regs(BMP388_REG_DATA, d, sizeof(d));
+    }
+
+    double up = d[0] | d[1] << 8 | (uint32_t)d[2] << 16;
+    double ut = d[3] | d[4] << 8 | (uint32_t)d[5] << 16;
+
+    double t = bmp388_compensate_temperature(ut);
+    double p = bmp388_compensate_pressure(up, t);
+
+    bmp388_data data {(float)t, (float)p, time_us};
+    return data;
+}
+
+// Write ODR + its matching OSR from sleep, then enter normal mode.
+// Returns true if the sensor accepted the combination.
+static bool apply_odr(uint8_t odr_sel) {
+    write_reg(BMP388_REG_PWR_CTRL,
+              BMP388_PWR_PRESS_EN | BMP388_PWR_TEMP_EN | BMP388_PWR_MODE_SLEEP);
+    write_reg(BMP388_REG_OSR, osr_for_odr(odr_sel));
+    write_reg(BMP388_REG_ODR, odr_sel);
+    write_reg(BMP388_REG_PWR_CTRL,
+              BMP388_PWR_PRESS_EN | BMP388_PWR_TEMP_EN | BMP388_PWR_MODE_NORMAL);
+
+    // ERR_REG (0x02): bit 2 = conf_err, set if ODR/OSR settings are invalid
+    // (e.g. Tconv doesn't fit in 1/ODR).
+    return !(read_reg(BMP388_REG_ERR) & BMP388_ERR_CONF);
+}
+
+// Set output data rate (4.3.19) and the matching oversampling.
+// odr_sel: 0 = 200 Hz, 1 = 100 Hz, 2 = 50 Hz, 3 = 25 Hz, ...
+bool bmp388_set_odr(uint8_t odr_sel) {
+    if (odr_sel > BMP388_ODR_SLOWEST) {
+        odr_sel = BMP388_ODR_SLOWEST;
+    }
+
+    return apply_odr(odr_sel);
+}
+
+// Read the STATUS register (0x03).
+uint8_t bmp388_get_status(void) {
+    return read_reg(BMP388_REG_STATUS);
 }
 
 // ISA barometric formula, troposphere (0-11 km):

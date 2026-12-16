@@ -25,9 +25,7 @@ bool bmp388_init(uint8_t cs_pin, uint8_t int_pin = BMP388_NO_INT,
 bool bmp388_data_ready(void);
 
 // STATUS register (0x03) bits
-#define BMP388_STATUS_CMD_RDY    (1 << 4)  // command decoder ready
 #define BMP388_STATUS_DRDY_PRESS (1 << 5)  // pressure data ready
-#define BMP388_STATUS_DRDY_TEMP  (1 << 6)  // temperature data ready
 
 // Read the raw STATUS register.
 uint8_t bmp388_get_status(void);
@@ -42,11 +40,10 @@ struct bmp388_data {
 bmp388_data bmp388_read(void);
 
 // Set output data rate: 0 = 200 Hz, 1 = 100 Hz, ... each step halves (max 0x11).
-// Also applies the max oversampling for that rate (table above). If the sensor
-// rejects the config, falls back to BMP388_ODR_SLOWEST.
-void bmp388_set_odr(uint8_t odr_sel);
+// Also applies the max oversampling for that rate (table above). Returns false
+// if the sensor rejects the config.
+bool bmp388_set_odr(uint8_t odr_sel);
 
 // ISA troposphere (valid 0–11 km). Returns geopotential altitude in metres
-// above a reference level with pressure ref_pressure_pa and air temperature ref_temp_c
-float bmp388_altitude_m(float press_pa, float ref_pressure_pa = 101325.0f, float ref_temp_c = 15.0f);
-
+// above a reference level with pressure ref_press_pa and air temperature ref_temp_c
+float bmp388_altitude_m(float press_pa, float ref_press_pa = 101325.0f, float ref_temp_c = 15.0f);
