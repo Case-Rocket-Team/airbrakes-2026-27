@@ -7,3 +7,4 @@ ekf_results.csv
 sensors/bmp3/build/
 schematics/airbrakes_teensy/airbrakes_teensy-backups
 schematics/airbrakes_1/airbrakes_1-backups
+sensors/LSM6DSV/build/
