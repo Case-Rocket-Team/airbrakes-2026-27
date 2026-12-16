@@ -11,7 +11,6 @@
 #define BMP388_REG_ERR        0x02
 #define BMP388_REG_STATUS     0x03
 #define BMP388_REG_DATA       0x04 // pressure (3 bytes), temperature (3 bytes)
-#define BMP388_REG_INT_STATUS 0x11
 #define BMP388_REG_INT_CTRL   0x19
 #define BMP388_REG_PWR_CTRL   0x1B
 #define BMP388_REG_OSR        0x1C
@@ -36,7 +35,6 @@
 
 // INT_CTRL bits
 #define BMP388_INT_LEVEL_HIGH (1 << 1)
-#define BMP388_INT_LATCH      (1 << 2)
 #define BMP388_INT_DRDY_EN    (1 << 6)
 
 // CONFIG: IIR filter coefficient select, bits 3:1
@@ -51,9 +49,8 @@ static double t1 = 0.0, t2 = 0.0, t3 = 0.0;
 static double p1 = 0.0, p2 = 0.0, p3 = 0.0, p4 = 0.0, p5 = 0.0, p6 = 0.0,
               p7 = 0.0, p8 = 0.0, p9 = 0.0, p10 = 0.0, p11 = 0.0;
 
-static volatile uint8_t isr_sample[6] = {0};
-static volatile uint32_t isr_sample_time_us = 0;
 static volatile bool drdy = false;
+static volatile uint32_t drdy_time_us = 0;
 
 static void read_regs(uint8_t reg, uint8_t *buf, size_t len) {
     SPI.beginTransaction(spi_settings);
@@ -88,11 +85,7 @@ static void write_reg(uint8_t reg, uint8_t val) {
 }
 
 static void bmp388_isr(void) {
-    isr_sample_time_us = micros();
-
-    read_reg(BMP388_REG_INT_STATUS); // releases the latched INT pin
-
-    read_regs(BMP388_REG_DATA, isr_sample, sizeof(isr_sample));
+    drdy_time_us = micros();
     drdy = true;
 }
 
@@ -151,17 +144,13 @@ bool bmp388_init(uint8_t pin, uint8_t int_pin, uint8_t odr_sel) {
     load_calibration();
 
     if (int_pin != BMP388_NO_INT) {
-        // INT_CTRL: push-pull, active high, LATCHED, data-ready enabled.
-        write_reg(BMP388_REG_INT_CTRL,
-                  BMP388_INT_LEVEL_HIGH | BMP388_INT_LATCH | BMP388_INT_DRDY_EN);
-
-        read_reg(BMP388_REG_INT_STATUS); // clear any stale flag
+        // INT_CTRL: push-pull, active high, data-ready enabled. Not latched, so
+        // the pin releases itself 2.5 ms after each sample (3.7.2).
+        write_reg(BMP388_REG_INT_CTRL, BMP388_INT_LEVEL_HIGH | BMP388_INT_DRDY_EN);
 
         irq_pin = int_pin;
         drdy = false;
         pinMode(int_pin, INPUT_PULLDOWN);
-
-        SPI.usingInterrupt(digitalPinToInterrupt(int_pin));
         attachInterrupt(digitalPinToInterrupt(int_pin), bmp388_isr, RISING);
     }
 
@@ -195,13 +184,13 @@ bool bmp388_data_ready(void) {
 }
 
 // Temperature compensation (9.2).
-static double bmp388_compensate_temperature(double ut) {
+static double compensate_temperature(double ut) {
     double x = ut - t1;
     return x * t2 + x * x * t3;
 }
 
 // Pressure compensation (9.3).
-static double bmp388_compensate_pressure(double up, double t) {
+static double compensate_pressure(double up, double t) {
     return (p5 + p6 * t + p7 * t * t + p8 * t * t * t)
          + up * (p1 + p2 * t + p3 * t * t + p4 * t * t * t)
          + up * up * (p9 + p10 * t)
@@ -212,23 +201,20 @@ bmp388_data bmp388_read(void) {
     uint8_t  d[6] = {0};
     uint32_t time_us = 0;
 
-    if (irq_pin != BMP388_NO_INT) {
-        // Copy the ISR's latest sample
-        noInterrupts();
-        memcpy(d, isr_sample, sizeof(d));
-        time_us = isr_sample_time_us;
-        drdy = false;
-        interrupts();
-    } else {
+    if (irq_pin == BMP388_NO_INT) {
         time_us = micros();
-        read_regs(BMP388_REG_DATA, d, sizeof(d));
+    } else {
+        drdy = false;
+        time_us = drdy_time_us;
     }
+
+    read_regs(BMP388_REG_DATA, d, sizeof(d));
 
     double up = d[0] | d[1] << 8 | (uint32_t)d[2] << 16;
     double ut = d[3] | d[4] << 8 | (uint32_t)d[5] << 16;
 
-    double t = bmp388_compensate_temperature(ut);
-    double p = bmp388_compensate_pressure(up, t);
+    double t = compensate_temperature(ut);
+    double p = compensate_pressure(up, t);
 
     bmp388_data data {(float)t, (float)p, time_us};
     return data;
