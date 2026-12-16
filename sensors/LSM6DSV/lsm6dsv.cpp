@@ -29,8 +29,8 @@
 #define LSM6DSV_GYRO_ODR_120HZ   0x06   // CTRL2
 
 // Ranges (each scale must match its range)
-#define LSM6DSV_ACCEL_16G        0x03       // CTRL8: ±16 g
-#define ACCEL_G_PER_LSB          0.000488f
+#define LSM6DSV_ACCEL_32G        0x03       // CTRL8: ±32 g (LSM6DSV32X; ±16 g on the plain LSM6DSV)
+#define ACCEL_G_PER_LSB          0.000976f
 #define LSM6DSV_GYRO_2000DPS     0x04       // CTRL6: ±2000 dps
 #define GYRO_DPS_PER_LSB         0.07f
 
@@ -119,7 +119,7 @@ bool lsm6dsv_init(uint8_t pin, uint8_t int_pin) {
     }
 
     return imu_write_reg_checked(LSM6DSV_REG_CTRL6, LSM6DSV_GYRO_2000DPS)
-        && imu_write_reg_checked(LSM6DSV_REG_CTRL8, LSM6DSV_ACCEL_16G)
+        && imu_write_reg_checked(LSM6DSV_REG_CTRL8, LSM6DSV_ACCEL_32G)
         && imu_write_reg_checked(LSM6DSV_REG_CTRL1, LSM6DSV_ACCEL_ODR_120HZ)
         && imu_write_reg_checked(LSM6DSV_REG_CTRL2, LSM6DSV_GYRO_ODR_120HZ);
 }

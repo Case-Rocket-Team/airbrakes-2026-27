@@ -1,6 +1,6 @@
-# LSM6DSV SPI Driver
+# LSM6DSV32X SPI Driver
 
-This folder contains a simple SPI driver for the LSM6DSV IMU.
+This folder contains a simple SPI driver for the LSM6DSV32X IMU.
 
 ## Usage
 
@@ -14,7 +14,7 @@ bool lsm6dsv_init(uint8_t pin, uint8_t int_pin = LSM6DSV_NO_INT);
 - `int_pin`: Teensy pin connected to the IMU's INT1 pin (optional)
 
 Checks that the `WHO_AM_I` register (`0x0F`) reads `0x70`, resets the sensor,
-and configures it for ±16 g, ±2000 dps, and 120 Hz. Returns `false` if the
+and configures it for ±32 g, ±2000 dps, and 120 Hz. Returns `false` if the
 sensor isn't found or a config setting can't be applied.
 
 If `int_pin` is given, new samples are detected and timestamped with the
@@ -62,5 +62,5 @@ void loop() {
 - In polling mode, `time_us` is when the sample was read. In interrupt mode,
   it is when the sample became ready.
 
-See the [datasheet](https://www.st.com/resource/en/datasheet/lsm6dsv.pdf) for
+See the [datasheet](https://www.st.com/resource/en/datasheet/lsm6dsv32x.pdf) for
 further info.
