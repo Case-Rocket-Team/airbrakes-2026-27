@@ -39,7 +39,7 @@
 
 static const SPISettings spi_settings(8000000, MSBFIRST, SPI_MODE0);
 
-static uint8_t cs_pin;
+static uint8_t cs_pin = 0;
 static uint8_t irq_pin = LSM6DSV_NO_INT;
 
 static volatile bool drdy = false;
@@ -129,8 +129,8 @@ bool lsm6dsv_init(uint8_t pin, uint8_t int_pin) {
  * buf[6..11] accel X, Y, Z (0x28-0x2D)
  */
 lsm6dsv_data lsm6dsv_read(void) {
-    lsm6dsv_data data;
-    uint8_t buf[12]; // six int16_t (6 * 2 = 12)
+    lsm6dsv_data data = {};
+    uint8_t buf[12] = {0}; // six int16_t (6 * 2 = 12)
 
     if (irq_pin == LSM6DSV_NO_INT) {
         data.time_us = micros();
@@ -138,7 +138,7 @@ lsm6dsv_data lsm6dsv_read(void) {
         drdy = false;
         data.time_us = drdy_time_us;
     }
-    
+
     imu_read_regs(LSM6DSV_REG_OUTX_L_G, buf, sizeof(buf));
 
     for (int i = 0; i < 3; i++) {
@@ -150,9 +150,10 @@ lsm6dsv_data lsm6dsv_read(void) {
 
         if (abs(gyro) > 32700 || abs(accel) > 32700) data.clipped = true;
     }
-    
+
     return data;
 }
+
 static uint8_t imu_get_status(void) {
     return imu_read_reg(LSM6DSV_REG_STATUS);
 }

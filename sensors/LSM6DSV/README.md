@@ -39,7 +39,7 @@ struct lsm6dsv_data {
 ### Example
 
 ```cpp
-#include "lsm6dsv.h"
+#include "lsm6dsv.hpp"
 
 void setup() {
     Serial.begin(115200);
