@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include "bmp388.h"
+#include "bmp388.hpp"
 
 #define N 1000
 #define pressureSamples 300

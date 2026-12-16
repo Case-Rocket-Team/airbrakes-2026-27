@@ -4,9 +4,9 @@ This folder contains a simple SPI driver for the bmp388 barometer with interrupt
 
 ## Usage
 
-The sensor can be initialized using `bmp388_init(cs_pin, int_pin, odr_sel)`. If no interrupt pin or ODR (Output Data Rate) are selected, they will default to `BMP388_NO_INT` and `BMP388_200HZ_ODR` respectively. See `bmp388.h` for more predefined ODR options.
+The sensor can be initialized using `bmp388_init(cs_pin, int_pin, odr_sel)`. If no interrupt pin or ODR (Output Data Rate) are selected, they will default to `BMP388_NO_INT` and `BMP388_200HZ_ODR` respectively. See `bmp388.hpp` for more predefined ODR options.
 
-For any given ODR, the "best" available oversampling rate will be automatically applied, see the table in `bmp388.h` for more details.
+For any given ODR, the "best" available oversampling rate will be automatically applied, see the table in `bmp388.hpp` for more details.
 
 Once initialized, temperature (C) and pressure (Pa) can be retrieved using `bmp388_read()`. Temperature and pressure are automatically compensated.
 

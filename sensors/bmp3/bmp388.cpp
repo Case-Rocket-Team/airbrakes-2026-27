@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <math.h>
-#include "bmp388.h"
+#include "bmp388.hpp"
 
 #define ISA_LAPSE_RATE          0.0065f   // K/m
 #define ISA_BAROMETRIC_EXPONENT 0.190263f // R*L / (g0*M)
@@ -161,7 +161,7 @@ bool bmp388_init(uint8_t pin, uint8_t int_pin, uint8_t odr_sel) {
 }
 
 // Highest oversampling (OSR register 0x1C value) whose conversion time fits
-// in 1/ODR for each odr_sel. See table in bmp388.h.
+// in 1/ODR for each odr_sel. See table in bmp388.hpp.
 static uint8_t osr_for_odr(uint8_t odr_sel) {
     static const uint8_t osr[] = {
         0x00, // 200 Hz:  P x1,  T x1
